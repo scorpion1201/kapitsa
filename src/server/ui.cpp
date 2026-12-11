@@ -177,7 +177,7 @@ void home(const std::string& version) {
                   {"kapitsa serve --model 27b", "start that one (downloaded the first time)"},
                   {"kapitsa claude", "Claude Code on it, in one command"}},
               4, W);
-  paragraph(o, "Chat at http://127.0.0.1:8000  " + std::string(kDot) + "  OpenAI and Anthropic APIs at /v1", 4, W, dim);
+  paragraph(o, "Chat at http://127.0.0.1:8888  " + std::string(kDot) + "  OpenAI and Anthropic APIs at /v1", 4, W, dim);
   o.push_back("");
 
   // models: alias, name, size, marks, purpose
@@ -837,7 +837,7 @@ std::string client_of(const std::string& ua) {
   if (l.rfind("curl/", 0) == 0) return "curl";
   if (has("python-urllib") || has("python-requests") || has("aiohttp") || has("httpx")) return "python";
   if (l.empty()) return "";
-  std::string w = l.substr(0, l.find_first_of("/ ("));
+  std::string w = term::printable(l.substr(0, l.find_first_of("/ (")));
   return w.size() > 12 ? w.substr(0, 12) : w;
 }
 
@@ -1077,7 +1077,7 @@ void done(const std::shared_ptr<Meter>& m, const ChatResult& r) {
   if (fin == "tool_calls") fin = accent("tools");
   else if (fin == "length") fin = warn(r.context_full ? "context full" : "length");
   else if (fin == "cancelled") fin = warn("cancelled");
-  else if (fin == "error") fin = red("error") + (r.error.empty() ? "" : dim(" " + r.error));
+  else if (fin == "error") fin = red("error") + (r.error.empty() ? "" : dim(" " + term::printable(r.error)));
   if (!r.thinking_level.empty()) fin += dim("  thinking: " + r.thinking_level);
   if (r.cached_from_disk && r.cached_tokens > 0) {
     std::string tag = "ssd";
@@ -1106,7 +1106,7 @@ bool set_timing(const std::string& mode) {
 }
 
 void forwarded(const httplib::Request& req, int status, double secs, const std::string& mac) {
-  const std::string what = req.method + " " + req.path;
+  const std::string what = req.method + " " + term::printable(req.path);
   logi("forwarded %s to %s: %d in %.2f s", what.c_str(), mac.empty() ? "no Mac (none serves the model now)" : mac.c_str(),
        status, secs);
   if (!g_serve_ui) return;

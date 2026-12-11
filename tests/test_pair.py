@@ -47,7 +47,9 @@ def cluster(port):
 
 def server(tmp, name, private=False):
     args = ["serve", "--model", ts.PACK, "--port", str(PORTS[name]), "--ctx", "16384", "--disk-cache", "0"]
-    s = Proc(tmp, name, args + (["--private"] if private else []), None if private else {"NI_CLUSTER_PAIR": "1"})
+    # (a server is visible to the other Macs only on a network --host: 127.0.0.1 is the default)
+    s = Proc(tmp, name, args + (["--private"] if private else ["--host", "0.0.0.0"]),
+             None if private else {"NI_CLUSTER_PAIR": "1"})
     s.wait_for(lambda: up(PORTS[name]), name)
     return s
 

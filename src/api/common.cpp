@@ -13,13 +13,21 @@ std::string dump(const ojson& j) { return j.dump(-1, ' ', false, ojson::error_ha
 
 std::string sse(const std::string& event, const ojson& data) { return "event: " + event + "\ndata: " + dump(data) + "\n\n"; }
 
+// 24 characters from the system's cryptographic generator (std::random_device is arc4random on macOS): an id names a
+// stored response that previous_response_id reads back, so no client may work out another's from its own (a generator
+// seeded once, from 32 bits, would let it)
 std::string new_id(const std::string& prefix) {
   static std::mutex mu;
-  static std::mt19937_64 rng(std::random_device{}());
+  static std::random_device rd;
   static const char* al = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  constexpr unsigned kFair = 4294967292u;  // 62 * 69273666: the draws past it would favour the first characters
   std::string s = prefix;
   std::lock_guard<std::mutex> lk(mu);
-  for (int i = 0; i < 24; ++i) s += al[rng() % 62];
+  for (int i = 0; i < 24; ++i) {
+    unsigned v = rd();
+    while (v >= kFair) v = rd();
+    s += al[v % 62];
+  }
   return s;
 }
 

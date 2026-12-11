@@ -139,11 +139,13 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{srv.server_address[1]}/chart.png"
+# image URLs are fetched from the public internet only (src/vision/url_guard.h): one on this Mac is refused unread
 r5 = post([user("What is the title of this chart?", url)], max_tokens=40)
-check("http:// image URL", r5["status"] == 200 and "active users" in r5.get("content", "").lower(),
+check("http:// image URL on this Mac: 400, not fetched", r5["status"] == 400 and "not fetched" in r5.get("error", ""),
       repr(r5.get("content", r5.get("error", ""))[:100]))
-r6 = post([user("What is this?", f"http://127.0.0.1:{srv.server_address[1]}/missing.png")], max_tokens=10)
-check("http:// URL that is not there: 400", r6["status"] == 400 and "404" in r6.get("error", ""), r6.get("error", "")[:100])
+r6 = post([user("What is this?", "http://192.168.1.1/admin.png")], max_tokens=10)
+check("http:// URL on a private network: 400, not fetched", r6["status"] == 400 and "not fetched" in r6.get("error", ""),
+      r6.get("error", "")[:100])
 srv.shutdown()
 
 # the other APIs: an Anthropic image block (count_tokens counts its rows) and a Responses input_image

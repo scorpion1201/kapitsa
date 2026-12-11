@@ -499,16 +499,27 @@ void Tokenizer::load(const std::string& path) {
   std::fill(std::begin(u2b), std::end(u2b), int16_t(-1));
   for (int b = 0; b < 256; ++b) u2b[b2u[b]] = int16_t(b);
 
+  // Token ids index tables sized by the largest one: an id that is not a whole number from 0 up to a size no real
+  // vocabulary reaches (the largest are about 262K) is a broken or crafted file, refused before anything is written
+  // outside those tables
+  constexpr int64_t kMaxTokenId = int64_t(1) << 22;
+  auto token_id = [&](const nlohmann::json& v, const char* where) -> int {
+    if (!v.is_number_integer()) fatal("%s: a token id in %s is not a whole number", path.c_str(), where);
+    const int64_t id = v.get<int64_t>();
+    if (id < 0 || id >= kMaxTokenId)
+      fatal("%s: token id %lld in %s is outside 0 to %lld", path.c_str(), (long long)id, where, (long long)(kMaxTokenId - 1));
+    return int(id);
+  };
   int max_id = 0;
   const auto& vobj = model["vocab"];
-  for (auto& [tok, id] : vobj.items()) max_id = std::max(max_id, id.get<int>());
-  for (auto& a : j["added_tokens"]) max_id = std::max(max_id, a["id"].get<int>());
+  for (auto& [tok, id] : vobj.items()) max_id = std::max(max_id, token_id(id, "vocab"));
+  for (auto& a : j["added_tokens"]) max_id = std::max(max_id, token_id(a["id"], "added_tokens"));
   vocab_.reserve(vobj.size());
   id_to_bytes_.assign(max_id + 1, "");
   special_.assign(max_id + 1, false);
   added_id_.assign(max_id + 1, false);
   for (auto& [tok, idj] : vobj.items()) {
-    int id = idj.get<int>();
+    const int id = token_id(idj, "vocab");
     vocab_[tok] = id;
     std::string raw;
     raw.reserve(tok.size());
@@ -530,6 +541,8 @@ void Tokenizer::load(const std::string& path) {
     const std::string* ap = nullptr;
     const std::string* bp = nullptr;
     if (m.is_array()) {
+      if (m.size() != 2 || !m[0].is_string() || !m[1].is_string())
+        fatal("%s: merge %d is not a pair of tokens", path.c_str(), rank);
       ap = &m[0].get_ref<const std::string&>();
       bp = &m[1].get_ref<const std::string&>();
     } else {
@@ -552,7 +565,7 @@ void Tokenizer::load(const std::string& path) {
   added_.clear();
   std::fill(std::begin(added_first_), std::end(added_first_), false);
   for (auto& a : j["added_tokens"]) {
-    int id = a["id"];
+    const int id = token_id(a["id"], "added_tokens");
     std::string content = a["content"];
     if (!content.empty()) {
       added_first_[uint8_t(content[0])] = true;

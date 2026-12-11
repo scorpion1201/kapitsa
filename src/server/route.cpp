@@ -52,16 +52,48 @@ bool runs_whole_here(const hub::ModelRef& ref, const EngineOptions& opt, size_t 
 
 namespace {
 
+std::string lower(std::string s) {
+  for (auto& c : s) c = char(tolower(uint8_t(c)));
+  return s;
+}
+
 // Not forwarded: what belongs to one connection, the lengths httplib sets, and httplib's own REMOTE_ADDR and the like
 bool passes(const std::string& header) {
-  std::string k = header;
-  for (auto& c : k) c = char(tolower(uint8_t(c)));
+  const std::string k = lower(header);
   for (const char* skip : {"host", "content-length", "transfer-encoding", "connection", "keep-alive", "upgrade", "te",
                            "trailer", "proxy-connection", "accept-encoding", "remote_addr", "remote_port", "local_addr",
                            "local_port"})
     if (k == skip) return false;
   return true;
 }
+
+// Not sent on to the other Mac, which nothing here has checked is who it says it is: the client's credentials stay on
+// this Mac (a Mac that wants a key of its own answers 401), and so does the page it came from
+bool stays_here(const std::string& header) {
+  const std::string k = lower(header);
+  for (const char* own : {"authorization", "proxy-authorization", "x-api-key", "cookie", "origin", "referer"})
+    if (k == own) return true;
+  return false;
+}
+
+// Not relayed from the other Mac's reply: what would act on this server's own origin, where the chat page keeps its
+// conversations and the API key (cookies, CORS grants, a policy of its own)
+bool relayed(const std::string& header) {
+  const std::string k = lower(header);
+  if (k == "set-cookie" || k == "content-security-policy" || k == "x-frame-options" || k == "x-content-type-options")
+    return false;
+  return k.rfind("access-control-", 0) != 0 && passes(header);
+}
+
+// The reply's type as relayed: JSON or an event stream, as the APIs answer; anything else as plain text, which a
+// browser never runs
+std::string relayed_type(const std::string& type) {
+  const std::string t = lower(type);
+  if (t.rfind("application/json", 0) == 0 || t.rfind("text/event-stream", 0) == 0) return type;
+  return "text/plain; charset=utf-8";
+}
+
+constexpr size_t kMaxRelayBytes = size_t(256) << 20;  // a reply past it is cut (the same cap as a request's body)
 
 // A reply's error in the format of the API at `path`
 std::string error_body(const std::string& path, const std::string& msg) {
@@ -86,6 +118,8 @@ struct Forward {
   int status = 0;
   httplib::Headers headers;
   std::deque<std::string> chunks;
+  size_t bytes = 0;                   // of the reply so far
+  bool too_big = false;               // cut at kMaxRelayBytes
   std::string error;                  // no reply, or one cut short
   httplib::Client* client = nullptr;  // while the request is under way
   std::thread worker;
@@ -155,7 +189,7 @@ void Router::forward(const httplib::Request& req, httplib::Response& res, const 
   up.method = req.method;
   up.path = req.target.empty() ? req.path : req.target;  // as it came, query included
   for (const auto& [k, v] : req.headers)
-    if (passes(k)) up.headers.emplace(k, v);
+    if (passes(k) && !stays_here(k)) up.headers.emplace(k, v);
   up.body = req.body;
   Forward* raw = job.get();
   up.response_handler = [raw](const httplib::Response& r) {
@@ -166,6 +200,11 @@ void Router::forward(const httplib::Request& req, httplib::Response& res, const 
   };
   up.content_receiver = [raw](const char* d, size_t n, uint64_t, uint64_t) {
     std::lock_guard<std::mutex> lk(raw->mu);
+    raw->bytes += n;
+    if (raw->bytes > kMaxRelayBytes) {
+      raw->too_big = true;
+      return false;
+    }
     raw->chunks.emplace_back(d, n);
     raw->cv.notify_all();
     return !raw->cancelled;
@@ -195,7 +234,7 @@ void Router::forward(const httplib::Request& req, httplib::Response& res, const 
     const auto r = c.send(up);
     std::lock_guard<std::mutex> lk(raw->mu);
     raw->client = nullptr;
-    if (!r) raw->error = httplib::to_string(r.error());
+    if (!r) raw->error = raw->too_big ? "a reply of more than 256 MB" : httplib::to_string(r.error());
     else if (!raw->head) raw->status = r->status, raw->headers = r->headers, raw->head = true;  // no body (204)
     raw->done = true;
     raw->cv.notify_all();
@@ -216,11 +255,12 @@ void Router::forward(const httplib::Request& req, httplib::Response& res, const 
   }
   std::string type = "application/json";
   for (const auto& [k, v] : job->headers) {
-    std::string l = k;
-    for (auto& c : l) c = char(tolower(uint8_t(c)));
-    if (l == "content-type") type = v;
-    else if (passes(k)) res.set_header(k, v);
+    if (lower(k) == "content-type") type = relayed_type(v);
+    else if (relayed(k)) res.set_header(k, v);
   }
+  // what the other Mac sent is data on this origin, never a page: no sniffing, no script, no frame
+  res.set_header("X-Content-Type-Options", "nosniff");
+  res.set_header("Content-Security-Policy", "default-src 'none'; sandbox");
   res.status = job->status;
   if (type.find("text/event-stream") == std::string::npos) {  // a whole reply
     job->cv.wait(lk, [&] { return job->done; });

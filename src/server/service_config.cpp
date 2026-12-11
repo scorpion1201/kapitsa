@@ -59,7 +59,7 @@ std::string flag_name(const std::string& key) {
 
 [[noreturn]] void refuse(const std::string& why) { throw std::invalid_argument(why); }
 
-// A whole JSON number, as JSON Schema counts one: 8000 and 8000.0 both are, 8000.5 is not
+// A whole JSON number, as JSON Schema counts one: 8888 and 8888.0 both are, 8888.5 is not
 bool integral(const json& v) {
   if (v.is_number_integer()) return true;
   if (!v.is_number_float()) return false;
@@ -149,7 +149,7 @@ Options parse_options(const json& j, Source source) {
   o.splash_kflash = r.text("splash_kflash", "auto");
   o.check_only = r.flag("check");
   o.host = r.text("host");
-  o.port = int(r.whole("port", 8000));
+  o.port = int(r.whole("port", 8888));
   if (o.port < 1 || o.port > 65535) refuse(r.name("port") + " must be 1-65535");
   o.profile = r.text("profile");
   if (r.has("profile") && o.profile != "fast" && o.profile != "precise")
@@ -242,8 +242,8 @@ Options parse_options(const json& j, Source source) {
            r.name("splash_persistent_cache") + ", " + r.name("splash_conversation_salt") + " and " +
            r.name("splash_kflash") + " need " + r.name("engine") + " splash");
   }
-  // --allow-switch lets any client load models: without --api-key only on this Mac (an empty host then becomes
-  // 127.0.0.1: run_service)
+  // --allow-switch lets any client load models: without --api-key only on this Mac (an empty host is 127.0.0.1:
+  // run_service)
   if (o.allow_switch && o.api_key.empty() && !o.host.empty() && !loopback(o.host))
     refuse(r.name("allow_switch") + " on a network address needs " + r.name("api_key") +
            " (any client could load models)");

@@ -55,7 +55,7 @@ kapitsa opencode --model 35b    # also: claude, codex, pi
 - 🗄️ **Big models on small Macs**: 180B at 61 tok/s on a 48 GB M5 Pro
 - 💾 **No waiting after a restart**: a 16K follow-up starts in 0.16 s, not 17 s, on an M4 Pro ([numbers](docs/usage.md#ssd-prefix-cache))
 - 🎯 **Nace quants**: MLX and GGUF downloads for Qwen, Hy4, Inkling and DeepSeek ([quality and downloads](#nace-quants))
-- 🔌 **OpenAI and Anthropic APIs**: plus a chat page, on `127.0.0.1:8000`
+- 🔌 **OpenAI and Anthropic APIs**: plus a chat page, on `127.0.0.1:8888`
 - 🧠 **GPU and Neural Engine together**: prefill hands part of its work to the Neural Engine
 - 🖥️ **Several Macs, one model**: a Mac that can't hold a model uses one that can ([how](docs/usage.md#several-macs))
 
@@ -182,7 +182,7 @@ Kapitsa decodes with **KFlash**. A draft model such as DFlash2 guesses the next 
 ## CLI
 
 ```bash
-kapitsa serve                   # chat + OpenAI/Anthropic APIs at http://127.0.0.1:8000
+kapitsa serve                   # chat + OpenAI/Anthropic APIs at http://127.0.0.1:8888
 kapitsa claude                  # Claude Code on Kapitsa
 kapitsa doctor                  # this Mac's GPU and memory, and which models fit it
 kapitsa cluster                 # the Macs on this network that run Kapitsa, and their models
@@ -196,9 +196,9 @@ kapitsa update                  # update now (it also updates itself)
 ```
 
 <sub>`--model` picks the model and its precision (`35b:6bit`). `kapitsa <command> --help` has the options.
-A Mac that cannot hold a model whole uses another Mac on the network that runs it, and two Macs that would each stream
-Flash-Next pair to hold it in memory between them ([Several Macs](docs/usage.md#several-macs)); `--private` keeps a
-server to its own Mac. [Usage guide](docs/usage.md)</sub>
+A server stays on its own Mac unless `--host 0.0.0.0` opens it to the network (give `--api-key` with it). There, a Mac
+that cannot hold a model whole uses another Mac that runs it, and two Macs that would each stream Flash-Next pair to
+hold it in memory between them ([Several Macs](docs/usage.md#several-macs)). [Usage guide](docs/usage.md)</sub>
 
 ### In-process SDK
 

@@ -205,8 +205,8 @@ bool query_stage(const std::string& addr, const json& hello, StageInfo* out, std
     *why = addr + ": no answer to the handshake (another program on that port, or an older Kapitsa)";
     return false;
   }
-  if (h.flags & kFail) {
-    *why = r.value("error", addr + " refused");
+  if (h.flags & kFail) {  // (an error that is not text: a garbled answer, not an exception out of connect)
+    *why = r.contains("error") && r["error"].is_string() ? r["error"].get<std::string>() : addr + " refused";
     return false;
   }
   try {  // (fields of another type than this Kapitsa's: a garbled answer, not an exception out of connect)

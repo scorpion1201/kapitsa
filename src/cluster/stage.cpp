@@ -118,8 +118,13 @@ void serve_head(Share& sh, const ModelIdentity& identity, int up, const std::str
   int given_lo = -1, given_hi = -1;
   if (assign.is_array() && !assign.empty()) {
     const json& a = assign[0];
-    if (a.is_array() && a.size() == 2 && a[0].is_number_integer() && a[1].is_number_integer())
-      given_lo = a[0].get<int>(), given_hi = a[1].get<int>();
+    if (a.is_array() && a.size() == 2 && a[0].is_number_integer() && a[1].is_number_integer()) {
+      // layers [lo, hi) of this model's, or none: a range past them would load, and write, outside its layer table
+      const int64_t l = a[0].get<int64_t>(), u = a[1].get<int64_t>();
+      const int n = Qwen35::read_config(o.model_dir).layers;
+      if (l >= 0 && u > l && u <= n) given_lo = int(l), given_hi = int(u);
+      else if (err.empty()) err = o.name + ": the head gave layers outside the model's " + std::to_string(n);
+    }
     assign.erase(assign.begin());
   }
   // with o.fresh, other layers than those it holds: it starts again to load them, once the hello has gone on (when a
@@ -244,9 +249,7 @@ void serve_head(Share& sh, const ModelIdentity& identity, int up, const std::str
         }
         case kRope:
           if (!s) break;
-          s->rope_n = h.a;
-          s->rope_delta = h.b;
-          if (h.a > 0) {
+          if (h.a > 0) {  // (the table first: a count with no table to match is dropped, not kept for later passes)
             const size_t need = size_t(h.a) * 12;
             if (payload.size() != need) break;
             if (!s->rope_pos || s->rope_pos.size < need) {
@@ -255,6 +258,8 @@ void serve_head(Share& sh, const ModelIdentity& identity, int up, const std::str
             }
             memcpy(s->rope_pos.ptr(), payload.data(), need);
           }
+          s->rope_n = h.a;
+          s->rope_delta = h.b;
           break;
         default:  // kPing
           break;
@@ -299,7 +304,11 @@ void run_stage(const StageOptions& o) {
     const int up = accept(lfd, reinterpret_cast<sockaddr*>(&a), &len);
     if (up < 0) continue;
     tune(up);
-    serve_head(sh, *identity, up, peer_addr(a), o);
+    try {  // a malformed hello or message ends its own connection, not this stage
+      serve_head(sh, *identity, up, peer_addr(a), o);
+    } catch (const std::exception& e) {
+      logi("stage: a connection from %s ended: %s", peer_addr(a).c_str(), e.what());
+    }
     close(up);
   }
 }

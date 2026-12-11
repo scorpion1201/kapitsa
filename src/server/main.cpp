@@ -1,12 +1,12 @@
 // kapitsa: Kapitsa's command line, and its server: OpenAI chat completions and Responses, Anthropic Messages,
 // Ollama chat and generate (streaming, reasoning, tools; the translation is in src/api/), and a chat page at /.
-//   kapitsa serve [--model NAME | org/name[@rev] | DIR] [--model-id ID] [--host 0.0.0.0] [--port 8000]
+//   kapitsa serve [--model NAME | org/name[@rev] | DIR] [--model-id ID] [--host 127.0.0.1] [--port 8888]
 //                 [--private] [--local]
 //                 [--ctx 32768] [--slots N] [--spec N] [--dflash auto|none|<drafter dir>] [--prefill-chunk 2048]
 //                 [--api-key K] [--mem-budget GB] [--image-max-pixels N] [--timing ttft|prefill|both]
-//                 no --model: the best catalog model for this Mac's memory. Visible to Kapitsa on the other Macs of
-//                 the network (src/cluster/), and sends its requests to one that runs the model whole when this Mac
-//                 would not (route.h)
+//                 no --model: the best catalog model for this Mac's memory. This Mac only by default; with a
+//                 network --host, visible to Kapitsa on the other Macs of the network (src/cluster/), and sends its
+//                 requests to one that runs the model whole when this Mac would not (route.h)
 //   kapitsa cluster [--json] [--watch]   the Macs on this network that run Kapitsa (cluster_cmd.cpp; alias: macs)
 //   kapitsa claude|codex|opencode|hermes|aider|goose|copilot [--model M] [--port P] [--ctx N] [--api-key K] [client args]   (launch.cpp)
 //   kapitsa doctor [--model MODEL]... [--ctx N] [--slots N] [--dflash auto|none|<dir>] [--json]   this Mac, what fits
@@ -80,6 +80,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <stdexcept>
 #include <thread>
 #include <csignal>
 #include <ctime>
@@ -100,6 +101,29 @@ const char* const ni::kVersion = KAPITSA_VERSION;
 
 using namespace ni;
 using json = nlohmann::ordered_json;
+
+// A request's body as JSON, refused past 64 levels of nesting before it is parsed. nlohmann's parser walks a deep body
+// without recursing, but copying, comparing and printing a value recurse once a level, so a few kilobytes of "[[[["
+// would overflow a server thread's 512 KB stack and take the process down. The APIs' own bodies nest under ten.
+static constexpr int kMaxBodyDepth = 64;
+static json parse_body(const std::string& s) {
+  int depth = 0;
+  bool in_string = false, escaped = false;
+  for (const char c : s) {
+    if (in_string) {
+      if (escaped) escaped = false;
+      else if (c == '\\') escaped = true;
+      else if (c == '"') in_string = false;
+    } else if (c == '"') {
+      in_string = true;
+    } else if (c == '[' || c == '{') {
+      if (++depth > kMaxBodyDepth) throw std::invalid_argument("the body nests more than 64 levels deep");
+    } else if (c == ']' || c == '}') {
+      --depth;
+    }
+  }
+  return json::parse(s);
+}
 
 // /v1/messages and /v1/responses build their ChatRequest from the body alone (src/api); under --engine splash the sampling
 // a body leaves out is Splash's own default (temperature 1.0, top_p 0.95, top_k 20), as api::chat_request gives chat
@@ -271,8 +295,8 @@ static void print_help() {
   printf("Kapitsa %s: fast local Qwen on Apple silicon.\n\n"
          "  kapitsa serve                 start the best model for this Mac (downloads it the first time)\n"
          "  kapitsa serve --model 27b     start a given model\n\n"
-         "Then open http://127.0.0.1:8000 to chat, or point any OpenAI- or Anthropic-compatible app at\n"
-         "http://127.0.0.1:8000/v1. Or start a coding agent on it in one command:\n\n"
+         "Then open http://127.0.0.1:8888 to chat, or point any OpenAI- or Anthropic-compatible app at\n"
+         "http://127.0.0.1:8888/v1. Or start a coding agent on it in one command:\n\n"
          "  kapitsa claude                Claude Code\n"
          "  kapitsa codex                 Codex\n"
          "  kapitsa opencode              opencode\n"
@@ -311,12 +335,12 @@ static void print_serve_help() {
          "                         precision), org/name[@revision], a model folder, or a .gguf file (converted\n"
          "                         once: kapitsa import). Default: asked in a terminal; else the model picked last if\n"
          "                         it is downloaded, else the best model for this Mac. Downloaded on first use.\n"
-         "  --host HOST            listen address (default 0.0.0.0: this Mac and its network; 127.0.0.1: this Mac\n"
-         "                         only, like --private)\n"
-         "  --port PORT            default 8000\n"
-         "  --private              this Mac only: listen on 127.0.0.1, stay out of sight of Kapitsa on the other Macs\n"
-         "                         and never send them requests. By default the server is visible on the network\n"
-         "                         (Bonjour), with no password: kapitsa cluster on any Mac lists it\n"
+         "  --host HOST            listen address (default 127.0.0.1: this Mac only). 0.0.0.0 opens the server to the\n"
+         "                         network: visible to Kapitsa on the other Macs (Bonjour), and usable by any device that\n"
+         "                         reaches the port, so give --api-key with it\n"
+         "  --port PORT            default 8888\n"
+         "  --private              this Mac only, whatever --host says: listen on 127.0.0.1, stay out of sight of\n"
+         "                         Kapitsa on the other Macs and never send them requests (the default without --host)\n"
          "  --peer HOST[:PORT]     another Mac's Kapitsa server, for networks that block Bonjour between Macs (most\n"
          "                         office Wi-Fi): read as the Macs Bonjour finds (also KAPITSA_PEERS, ~/.cache/kapitsa/peers)\n"
          "  --local                run the model here even when another Mac on the network runs it whole. By default a\n"
@@ -326,7 +350,7 @@ static void print_serve_help() {
          "                         it once)\n"
          "  --allow-switch         a request naming another model, or POST /v1/models/switch, loads it (may download\n"
          "                         gigabytes; 503 + Retry-After meanwhile). Default off: the \"model\" field is ignored.\n"
-         "                         Without --api-key it keeps the server on this Mac, as --private does\n"
+         "                         On a network --host it needs --api-key\n"
          "  --idle-unload MIN|auto|0  release the model from the GPU after MIN minutes without a request; the next\n"
          "                         request loads it again (a few seconds). auto (default): after 10 minutes, and only\n"
          "                         while macOS reports memory pressure; 0: never\n"
@@ -437,7 +461,7 @@ std::string ni::port_problem(const std::string& host, int port) {
         why = "Port " + p + " is already in use (another kapitsa or another server). Stop it, or pass --port " +
               std::to_string(port + 1) + ".";
       else if (errno == EACCES)
-        why = "Not allowed to listen on port " + p + ". Pass a port above 1024, e.g. --port 8000.";
+        why = "Not allowed to listen on port " + p + ". Pass a port above 1024, e.g. --port 8888.";
       else if (errno == EADDRNOTAVAIL)
         why = "--host " + host + " is not an address of this Mac.";
       else
@@ -839,12 +863,16 @@ static bool reject_while_switching(const ModelManager& mgr, httplib::Response& r
   return true;
 }
 
-// What every server answers, with a model here or not: the API key's check (the chat page, /health and /cluster need
-// none), GET /health, the chat page, the engine view, and GET /cluster: what it tells the other Macs (src/cluster/)
+// A listen address that only this Mac reaches
+static bool loopback_host(const std::string& h) { return h == "127.0.0.1" || h == "localhost" || h == "::1"; }
+
+// What every server answers, with a model here or not: the request's origin check and the API key's (the chat page,
+// /health and /cluster need no key), GET /health, the chat page, the engine view, and GET /cluster: what it tells the
+// other Macs (src/cluster/)
 static void common_routes(httplib::Server& srv, const std::string& api_key, const std::string& timing,
-                          std::function<cluster::MacInfo()> info) {
-  srv.set_pre_routing_handler([api_key](const httplib::Request& req, httplib::Response& res) {
-    return server::pre_route(req, res, api_key);
+                          std::function<cluster::MacInfo()> info, bool loopback_only) {
+  srv.set_pre_routing_handler([api_key, loopback_only](const httplib::Request& req, httplib::Response& res) {
+    return server::pre_route(req, res, api_key, loopback_only);
   });
   srv.Get("/health", [](const httplib::Request&, httplib::Response& res) {
     res.set_content(R"({"status":"ok"})", "application/json");
@@ -963,7 +991,7 @@ static int serve_routed(std::shared_ptr<cluster::Browser> browser, const cluster
   httplib::Server srv;
   srv.set_payload_max_length(256u << 20);
   srv.set_tcp_nodelay(!getenv("NI_TCP_NODELAY") || env_on("NI_TCP_NODELAY"));
-  common_routes(srv, api_key, timing, info);
+  common_routes(srv, api_key, timing, info, loopback_host(host));
   router->add_routes(srv, ui::forwarded);
   if (const std::string why = bind_server(srv, host, port); !why.empty()) return fail(why);
   logi("listening on http://%s:%d, sending requests for %s to %s (%s:%d)", host.c_str(), port, key.c_str(),
@@ -1077,7 +1105,7 @@ int ni::server::run_service(Options o) {
   opt.splash_binary = expand_home(opt.splash_binary);
   std::string splash_model = expand_home(o.splash_model);
   int context_req = o.context;  // 0 none (default_context), kContextMax, or tokens
-  std::string host = o.host, api_key = o.api_key, model = o.model;  // host "": every address, 127.0.0.1 with --private
+  std::string host = o.host, api_key = o.api_key, model = o.model;  // host "": this Mac only (127.0.0.1)
   const std::vector<std::string> split = o.split;  // the stages' addresses, in the order of their layers
   const bool declared_model = !model.empty();
   const int port = o.port;
@@ -1085,9 +1113,9 @@ int ni::server::run_service(Options o) {
   const bool verbose = o.verbose, yes = o.yes, allow_switch = o.allow_switch, priv = o.priv, engine_splash = o.engine_splash,
              check_only = o.check_only;
   bool local = o.local;
-  // Without an API key or explicit host, --allow-switch keeps the server on this Mac.
-  const bool switch_here = allow_switch && api_key.empty() && host.empty() && !priv;
-  if (host.empty()) host = priv || switch_here ? "127.0.0.1" : "0.0.0.0";
+  // This Mac only unless --host names another address: one on the network shows the model to every device that
+  // reaches the port, Bonjour included (docs/usage.md, "Several Macs").
+  if (host.empty()) host = "127.0.0.1";
   const std::string splash_kflash = o.splash_kflash;  // splash::pick_engine
   std::string splash_found_binary;  // the stock engine given or found, which the next run starts from (splash.json)
   const std::string timing = o.timing;  // what the request log and the chat page show of the time before the first token
@@ -1214,8 +1242,10 @@ int ni::server::run_service(Options o) {
     else if (isatty(STDERR_FILENO)) fprintf(stderr, "engine view: %s#t=%s\n", page.c_str(), server::engine_token().c_str());
     else fprintf(stderr, "engine view: %s (its key: %s/%s.token)\n", page.c_str(), run_dir.c_str(), instance_id.c_str());
   }
-  if (switch_here) {
-    const std::string say = "--allow-switch keeps this server on this Mac: give --api-key to share it.";
+  if (!loopback && api_key.empty()) {
+    const std::string say = "warning: listening on " + host + " with no --api-key: any device that reaches port " +
+                            std::to_string(port) + " can use the model. Give --api-key, or leave out --host to keep "
+                            "the server on this Mac.";
     if (tui) notes.push_back(say);
     else fprintf(stderr, "%s\n", say.c_str());
   }
@@ -1590,7 +1620,7 @@ int ni::server::run_service(Options o) {
     m.free_gb = std::round(double(budget > used ? budget - used : 0) / 1e8) / 10;
     m.tok_s = std::round(ui::recent_tok_s() * 10) / 10;
   });
-  common_routes(srv, api_key, timing, info);
+  common_routes(srv, api_key, timing, info, loopback_host(host));
   srv.Get("/v1/models", [model_mgr](const httplib::Request&, httplib::Response& res) {
     res.set_content(model_mgr->list_models_json().dump(), "application/json");
   });
@@ -1617,11 +1647,10 @@ int ni::server::run_service(Options o) {
       return;
     }
     std::string target;
-    try {
-      json b = json::parse(req.body);
-      target = b.value("model", "");
-    } catch (...) {
-      target = req.get_param_value("model");
+    try {  // a JSON body only: no form field or query parameter, which another web page could send
+      const json b = parse_body(req.body);
+      if (b.is_object() && b.contains("model") && b["model"].is_string()) target = b["model"].get<std::string>();
+    } catch (const std::exception&) {
     }
     if (target.empty()) {
       res.status = 400;
@@ -1658,7 +1687,7 @@ int ni::server::run_service(Options o) {
   srv.Post("/v1/chat/completions", [&](const httplib::Request& req, httplib::Response& res) {
     json body;
     try {
-      body = json::parse(req.body);
+      body = parse_body(req.body);
     } catch (const std::exception& ex) {
       res.status = 400;
       res.set_content(api::dump(api::chat_error(std::string("bad request: ") + ex.what())), "application/json");
@@ -1737,7 +1766,7 @@ int ni::server::run_service(Options o) {
   srv.Post("/v1/messages", [&](const httplib::Request& req, httplib::Response& res) {
     json body;
     try {
-      body = json::parse(req.body);
+      body = parse_body(req.body);
     } catch (const std::exception& e) {
       res.status = 400;
       res.set_content(api::dump(api::messages_error("invalid_request_error", std::string("bad request: ") + e.what())),
@@ -1799,7 +1828,7 @@ int ni::server::run_service(Options o) {
   });
   srv.Post("/v1/messages/count_tokens", [&](const httplib::Request& req, httplib::Response& res) {
     try {
-      json b = json::parse(req.body);
+      json b = parse_body(req.body);
       if (!b.is_object()) {
         res.status = 400;
         res.set_content(api::dump(api::messages_error("invalid_request_error", "the request body must be a JSON object")),
@@ -1833,7 +1862,7 @@ int ni::server::run_service(Options o) {
   srv.Post("/v1/responses", [&](const httplib::Request& req, httplib::Response& res) {
     json body;
     try {
-      body = json::parse(req.body);
+      body = parse_body(req.body);
     } catch (const std::exception& e) {
       res.status = 400;
       res.set_content(api::dump(api::responses_error(std::string("bad request: ") + e.what(), "invalid_request_error")),
@@ -1920,7 +1949,7 @@ int ni::server::run_service(Options o) {
     };
     json body;
     try {
-      body = json::parse(req.body);
+      body = parse_body(req.body);
     } catch (const std::exception& ex) {
       return bad(std::string("bad request: ") + ex.what());
     }
@@ -1978,7 +2007,7 @@ int ni::server::run_service(Options o) {
 
   srv.Post("/api/show", [model_mgr](const httplib::Request& req, httplib::Response& res) {
     ojson body;
-    try { body = ojson::parse(req.body); } catch (...) { body = ojson::object(); }
+    try { body = parse_body(req.body); } catch (...) { body = ojson::object(); }
     if (!body.is_object()) body = ojson::object();
     const std::string req_model =
         (body.contains("model") && body["model"].is_string()) ? body["model"].get<std::string>() : std::string();
@@ -2027,7 +2056,7 @@ int ni::server::run_service(Options o) {
   srv.Post("/api/chat", [&](const httplib::Request& req, httplib::Response& res) {
     ojson body;
     try {
-      body = ojson::parse(req.body);
+      body = parse_body(req.body);
     } catch (const std::exception& ex) {
       res.status = 400;
       res.set_content(ollama_err(ex.what()), "application/json");
@@ -2112,7 +2141,7 @@ int ni::server::run_service(Options o) {
   srv.Post("/api/generate", [&](const httplib::Request& req, httplib::Response& res) {
     ojson body;
     try {
-      body = ojson::parse(req.body);
+      body = parse_body(req.body);
     } catch (const std::exception& ex) {
       res.status = 400;
       res.set_content(ollama_err(ex.what()), "application/json");

@@ -55,6 +55,9 @@ std::string left(const std::string& s, int w);
 std::string right(const std::string& s, int w);
 // `s` cut to at most `w` columns, ending in "…" when cut; escape sequences are kept (and closed)
 std::string clip(const std::string& s, int w);
+// `s` with its control characters (C0, DEL and C1, so escape sequences too) shown as "?": for text a request or
+// another Mac sent, which must not move the cursor, retitle the window or hide a line
+std::string printable(const std::string& s);
 // Plain text wrapped at spaces into lines of at most `w` columns (a longer word is split)
 std::vector<std::string> wrap(const std::string& text, int w);
 

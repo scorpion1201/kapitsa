@@ -7,6 +7,7 @@
 #include "hub/http.h"
 #include "util/log.h"
 #include "vision/image.h"
+#include "vision/url_guard.h"
 
 #include <algorithm>
 #include <cstring>
@@ -165,7 +166,11 @@ std::string fetch(const Source& src, const FetchLimits& lim) {
     return bytes;
   }
   if (starts("http://") || starts("https://")) {
+    // only the public internet, on every redirect too (src/vision/url_guard.h)
+    if (const std::string why = url_refusal(u); !why.empty())
+      throw Error("the image at " + u + " is not fetched: " + why + ". Send it as a data: URL instead");
     hub::HttpClient http(lim.timeout_s);
+    http.allow_redirects([](const std::string& to) { return url_refusal(to).empty(); });
     std::string body;
     const double t0 = now_ms();
     bool too_big = false, too_slow = false;

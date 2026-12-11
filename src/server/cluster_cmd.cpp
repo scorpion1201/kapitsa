@@ -25,9 +25,10 @@ const char* const kHelp =
     "  --watch   keep it up to date until Ctrl+C\n"
     "  --peer    another Mac's server by address, where the network blocks Bonjour between Macs (office Wi-Fi);\n"
     "            also KAPITSA_PEERS (comma-separated) and ~/.cache/kapitsa/peers (one per line)\n\n"
-    "Every kapitsa serve is visible to the other Macs on its network, with no password (--private hides it). A Mac that\n"
-    "would not hold a model whole sends its requests to a Mac listed here that runs it whole (--local runs it on the Mac\n"
-    "itself). kapitsa macs is the same command.\n";
+    "A kapitsa serve started with --host 0.0.0.0 is visible to the other Macs on its network, with no password (give\n"
+    "--api-key with it); without --host a server stays on its own Mac. A Mac that would not hold a model whole sends its\n"
+    "requests to a Mac listed here that runs it whole (--local runs it on the Mac itself). kapitsa macs is the same\n"
+    "command.\n";
 
 volatile sig_atomic_t g_stop = 0;
 void on_stop(int) { g_stop = 1; }
@@ -66,8 +67,8 @@ std::vector<std::string> screen(const cluster::MacInfo& here, const std::vector<
   };
   if (!error.empty()) say("Bonjour: " + error + ".", warn);
   if (others.empty()) {
-    say("No other Mac on this network runs Kapitsa. On another Mac: kapitsa serve, on the same Wi-Fi or Ethernet as "
-        "this one (every server is visible unless started with --private).", dim);
+    say("No other Mac on this network runs Kapitsa. On another Mac: kapitsa serve --host 0.0.0.0 --api-key KEY, on the "
+        "same Wi-Fi or Ethernet as this one (a server without --host stays on its own Mac).", dim);
     say("macOS asks once whether the terminal app may find devices on the local network: if it was refused, allow it in "
         "System Settings > Privacy & Security > Local Network, on each Mac.", dim);
   } else {

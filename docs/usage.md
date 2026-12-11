@@ -7,7 +7,7 @@ from source, [CONTRIBUTING.md](../CONTRIBUTING.md); for how the engine works, [a
 
 | Command | What it does |
 | --- | --- |
-| `kapitsa serve [--model M] [options]` | Starts the server: the chat page at `http://127.0.0.1:8000`, the APIs under `/v1`, visible to Kapitsa on the other Macs of the network ([Several Macs](#several-macs)). Without `--model`, a terminal asks which model ([Which model](#which-model)); elsewhere it is the model picked last if it is downloaded, else the best model for this Mac ([Server options](#server-options)). |
+| `kapitsa serve [--model M] [options]` | Starts the server: the chat page at `http://127.0.0.1:8888`, the APIs under `/v1`, on this Mac only unless `--host` opens it to the network ([Several Macs](#several-macs)). Without `--model`, a terminal asks which model ([Which model](#which-model)); elsewhere it is the model picked last if it is downloaded, else the best model for this Mac ([Server options](#server-options)). |
 | `kapitsa cluster [--json] [--watch]` | The Macs on this network that run Kapitsa: the model each serves, how, how fast, and the link to it ([Several Macs](#several-macs)). `kapitsa macs` is the same. |
 | `kapitsa claude`, `kapitsa codex`, `kapitsa opencode`, `kapitsa pi`, `kapitsa hermes`, `kapitsa aider`, `kapitsa goose`, `kapitsa copilot` | Starts that coding agent on Kapitsa ([Coding agents](#coding-agents)). |
 | `kapitsa pull M... [--from DIR]...` | Downloads models without starting them. `--dry-run [--json]` shows what `M` resolves to and downloads nothing. |
@@ -485,12 +485,12 @@ loaded: the server sends its requests there ([Several Macs](#several-macs)). In 
 | Option | Default | Effect |
 | --- | --- | --- |
 | `--model MODEL` | asked in a terminal; else the model picked last if downloaded, else the best for this Mac | A name, `name:variant`, `org/name[@revision]`, a folder or a `.gguf` file ([Models and downloads](#models-and-downloads)). |
-| `--host HOST` | `0.0.0.0` | Listen address: every address, this Mac's and its network's ([API keys and network access](#api-keys-and-network-access)). `127.0.0.1` keeps the server to this Mac, as `--private` does. |
-| `--port PORT` | `8000` | Listen port. A port in use is an error, on any address. |
-| `--private` | off | This Mac only: listen on `127.0.0.1`, stay out of sight of Kapitsa on the other Macs and never send them requests ([Several Macs](#several-macs)). |
+| `--host HOST` | `127.0.0.1` | Listen address: this Mac only. `0.0.0.0` opens the server to the network: visible to Kapitsa on the other Macs and usable by any device that reaches the port, so give `--api-key` with it ([API keys and network access](#api-keys-and-network-access)). |
+| `--port PORT` | `8888` | Listen port. A port in use is an error, on any address. |
+| `--private` | off | This Mac only, whatever `--host` says: listen on `127.0.0.1`, stay out of sight of Kapitsa on the other Macs and never send them requests ([Several Macs](#several-macs)). Without `--host` the server already is. |
 | `--local` | off | Run the model on this Mac even when another Mac on the network runs it whole ([Several Macs](#several-macs)). |
 | `--api-key KEY` | none | Require `Authorization: Bearer KEY` or `x-api-key: KEY`. |
-| `--allow-switch` | off | Let a request naming another model, or `POST /v1/models/switch`, load that model (it may download gigabytes). Off, the `model` field is ignored, as clients send names of their own. Without `--api-key` it keeps the server on this Mac, as `--private` does, and says so; with a network `--host` it needs `--api-key`. |
+| `--allow-switch` | off | Let a request naming another model, or `POST /v1/models/switch`, load that model (it may download gigabytes). Off, the `model` field is ignored, as clients send names of their own. With a network `--host` it needs `--api-key`. |
 | `--idle-unload MIN\|auto\|0` | `auto`: after 10 minutes without a request, while macOS reports memory pressure | Release the model from the GPU after MIN minutes without a request (0.5 or more); the next request loads it again, a few seconds for a model on the internal SSD (the 27B: 1.7 s of loading, a first request 5.3 s against 2.8 s). `auto` releases only under memory pressure, which is when an idle server holds memory another app needs; `0` never. A server paired with another Mac keeps its model. |
 | `--model-id ID` | the model's name | The model's name in the API. |
 | `--context N` | the model's limit (256K, 1M), less where memory is tight | Context per conversation: tokens (`131072`), `k` or `m` of them (`128k`, `1m`), or `max`, the model's own limit ([Context](#context)). `--ctx N` works too. |
@@ -614,7 +614,7 @@ hundred MB (the table's turn 2).
 
 ## APIs
 
-OpenAI clients use the base URL `http://127.0.0.1:8000/v1`, Anthropic clients `http://127.0.0.1:8000`.
+OpenAI clients use the base URL `http://127.0.0.1:8888/v1`, Anthropic clients `http://127.0.0.1:8888`.
 
 | Endpoint | What it is |
 | --- | --- |
@@ -658,9 +658,9 @@ part being read `(processed - cache) / (total - cache)`. It is off by default an
 not streamed.
 
 ```bash
-curl http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' -d '{"model": "qwen3.5-4b",
+curl http://127.0.0.1:8888/v1/chat/completions -H 'Content-Type: application/json' -d '{"model": "qwen3.5-4b",
   "messages": [{"role": "user", "content": "Explain speculative decoding in two sentences."}], "stream": true}'
-curl http://127.0.0.1:8000/v1/messages -H 'Content-Type: application/json' -d '{"model": "qwen3.5-4b",
+curl http://127.0.0.1:8888/v1/messages -H 'Content-Type: application/json' -d '{"model": "qwen3.5-4b",
   "max_tokens": 1024, "messages": [{"role": "user", "content": "Write a haiku about unified memory."}]}'
 ```
 
@@ -677,7 +677,7 @@ MAFDET's ([TheLastOxygen/mafdet](https://github.com/TheLastOxygen/mafdet), on ll
 recurrent layers cannot be cut back to any token, so Kapitsa keeps a checkpoint at the start of the user's turn instead.
 
 ```bash
-curl http://127.0.0.1:8000/v1/draft -H 'Content-Type: application/json' -d '{"model": "qwen3.5-4b",
+curl http://127.0.0.1:8888/v1/draft -H 'Content-Type: application/json' -d '{"model": "qwen3.5-4b",
   "after": "<the text of the last assistant reply>", "text": "<a 2,000-token paste, and the question typed under it>"}'
 {"status":"prefilled","prompt_tokens":5255,"cached_tokens":3186,"prefilled_tokens":2068,"ms":2545.2}
 ```
@@ -930,20 +930,35 @@ chat template and the request say (thinking on by default in Chat Completions an
 
 ### API keys and network access
 
-The server listens on every address (`0.0.0.0`) and needs no key: any key a client sends is accepted, from this Mac
-and from any machine that reaches it on the network ([Several Macs](#several-macs)). With `--api-key KEY`, every request
-must carry `Authorization: Bearer KEY` or `x-api-key: KEY`, or it gets a 401. `GET /health`, `GET /cluster` and the
-chat page need no key; the chat page asks for it once and keeps it in the browser. `--private` keeps the server to this
-Mac (`127.0.0.1`), as before (see [SECURITY.md](../SECURITY.md)).
+The server listens on `127.0.0.1`: only this Mac reaches it. `--host 0.0.0.0` opens it to the network, and then any
+device that reaches the port can use the model unless `--api-key KEY` is given (the server warns when it is not). With
+`--api-key KEY`, every request must carry `Authorization: Bearer KEY` or `x-api-key: KEY`, or it gets a 401, compared in
+constant time. `GET /health`, `GET /cluster` and the chat page need no key; the chat page asks for it once and keeps it
+in the browser. A key protects the server from web pages too, since a page in a browser never has it.
+
+Every request is also checked for where it comes from, before the key:
+
+- **The `Host` it names.** On `127.0.0.1` only `127.0.0.1`, `localhost` and `[::1]`; on a network `--host`, an IP
+  address, a `.local` name or a bare host name. A web page that points a domain of its own at this Mac (DNS rebinding)
+  gets a 403.
+- **The page it comes from.** A browser request with an `Origin` other than the chat page's, or marked
+  `Sec-Fetch-Site: cross-site`, gets a 403; a link from another site to the chat page itself still opens it. Programs
+  (coding agents, SDKs, curl) send neither header and are not affected.
+- **Its body.** A JSON body nested more than 64 levels deep gets a 400 before it is parsed, and
+  `POST /v1/models/switch` takes its `model` from a JSON body only.
+
+Image URLs in a request are fetched only from the public internet: a URL whose host is this Mac, a private network
+(`10.x`, `192.168.x`, a `.local` name and the like) or resolves to one, on the first request or any redirect, gets a
+400. Send such an image as a `data:` URL. See [SECURITY.md](../SECURITY.md).
 
 ## Several Macs
 
-Every `kapitsa serve` is visible to Kapitsa on the other Macs of its network, with no password: it registers itself
-over Bonjour (the service `_kapitsa._tcp`) with the model it serves, whether it holds it whole in memory, its recent
-decode speed and this Mac's computer name, chip and memory; `GET /cluster` gives the same as JSON. `--private` keeps a
-server to this Mac as before: it listens on `127.0.0.1`, is not visible and sends no request elsewhere. A `--host` of
-`127.0.0.1` does the same, so scripts that name it are unchanged, and so does `--allow-switch` without `--api-key`
-(any client could load models).
+A `kapitsa serve` started with a network `--host` (`--host 0.0.0.0`) is visible to Kapitsa on the other Macs of its
+network, with no password: it registers itself over Bonjour (the service `_kapitsa._tcp`) with the model it serves,
+whether it holds it whole in memory, its recent decode speed and this Mac's computer name, chip and memory;
+`GET /cluster` gives the same as JSON. Without `--host` a server stays on this Mac: it listens on `127.0.0.1`, is not
+visible and sends no request elsewhere, and `--private` does the same whatever `--host` says. Start every Mac of a
+cluster with `--host 0.0.0.0`, and with `--api-key` on a network you do not trust.
 
 A Mac that would not hold the model it is asked for whole sends its requests to a Mac on the network that does, as if
 that Mac were its own server. Whole means in memory: the engine's plan of the model fits this Mac's GPU memory budget
@@ -951,8 +966,11 @@ that Mac were its own server. Whole means in memory: the engine's plan of the mo
 Qwen3.8-Flash-Next Q2_0 pack whose experts do not all fit). Such a Mac looks for 1.5 s for a server that runs the same
 model whole and answers: the same variant first, else the most precise one, then the shortest round trip, then the
 fastest. If there is one, nothing downloads or loads here. Every request under `/v1` (Chat Completions, Messages,
-count_tokens, Responses, the model list) is forwarded with its headers, the API key included, and the reply relayed as
-it comes back, a stream chunk by chunk; the ready card says where the model runs, and each request's line says where it
+count_tokens, Responses, the model list) is forwarded with its headers, except the client's credentials
+(`Authorization`, `x-api-key`, cookies) and the page it came from (`Origin`, `Referer`), which stay on this Mac: the
+other Mac is not checked to be who it says it is, so a Mac that wants a key of its own answers 401. The reply is relayed
+as it comes back, a stream chunk by chunk, as JSON, an event stream or plain text only, with no cookies or CORS grants
+of its own, and cut past 256 MB; the ready card says where the model runs, and each request's line says where it
 went. While that Mac does not answer (asleep, stopped, off the network), requests get a 503 that says so, and the server
 keeps looking: they go there again when it is back, or to another Mac that runs the model whole. `--local` runs the
 model here anyway. `kapitsa claude` and the other coding-agent commands download nothing for such a model either: the
@@ -971,7 +989,8 @@ starts again as the other's stage. A head that has decoded alone measures the sp
 80% of its rate alone, and it runs alone again and does not pair with those Macs again. When a stage goes away, the
 reply in flight ends with an error and the head runs the model alone again, then pairs with the stages left if they
 still hold it; when the head goes away, its stages start again on their own after 30 s. A Mac that streams the model
-says how much memory a second Mac needs to pair with it. `--local` and `--private` keep a server out of pairing.
+says how much memory a second Mac needs to pair with it. A server on this Mac only (the default, or `--private`)
+and one started with `--local` stay out of pairing.
 
 A Mac that starts the model later, while a split runs, joins it as a stage. The head works out a token's pass with it
 (each Mac's layers over its memory bandwidth, a network hop more): when that is a tenth faster, the head loads its
@@ -996,7 +1015,7 @@ Bonjour lists but that does not answer is shown as `not answering`. `--json` giv
 up to date until Ctrl+C.
 
 Many office and campus Wi-Fi networks do not pass Bonjour between computers: there `kapitsa cluster` shows no other Mac
-although the Macs reach each other. Name the other Macs' servers by address instead: `--peer 10.10.50.111` (port 8000
+although the Macs reach each other. Name the other Macs' servers by address instead: `--peer 10.10.50.111` (port 8888
 unless given, `HOST:PORT` otherwise) on `kapitsa serve` or `kapitsa cluster`, `KAPITSA_PEERS=host[:port],...` for any
 command (`kapitsa claude` too), or one per line in `~/.cache/kapitsa/peers`. Those servers are read as the Macs Bonjour
 finds, so routing and pairing work the same; a server found both ways counts once.
@@ -1021,7 +1040,7 @@ kapitsa goose run --text "add logging"        # Goose by Block
 ```
 
 Each command checks that the agent is installed (else it says how to install it). If Kapitsa is serving on `127.0.0.1:P`
-(`--port P`, default 8000), the agent uses that server, its model and its context (a `--model` naming another model is
+(`--port P`, default 8888), the agent uses that server, its model and its context (a `--model` naming another model is
 an error). Otherwise the command downloads the model if needed, starts `kapitsa serve` with serve's default context
 ([Context](#context): the model's limit, less where memory is tight; `--context N` sets it), logging to
 `~/.cache/kapitsa/logs/serve-P.log`, and stops it when the agent exits or the command is killed.
@@ -1376,7 +1395,7 @@ or Homebrew install needs no clone; it needs macOS Python 3.
 
 ## Running in the background
 
-Homebrew arrives with the first release. `brew services start kapitsa` then runs `kapitsa serve` (on `127.0.0.1:8000`)
+Homebrew arrives with the first release. `brew services start kapitsa` then runs `kapitsa serve` (on `127.0.0.1:8888`)
 in the background and at each login, restarting it after an error or when it is killed (from Activity Monitor too);
 `brew services stop kapitsa` stops it, or `sudo brew services stop kapitsa` if you started the service as root (a
 launchd job in `/Library/LaunchDaemons`). It serves the model last picked in a terminal when that one is downloaded

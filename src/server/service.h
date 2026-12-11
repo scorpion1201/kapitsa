@@ -17,8 +17,8 @@ struct Options {
   // and the splash_* fields, with EngineOptions' own defaults; the server fills in the rest (model_dir, context)
   EngineOptions engine;
   std::string model;                   // a catalog name, a folder or a GGUF file; "" picks the best for this Mac
-  std::string host;                    // "": every address, or 127.0.0.1 with private
-  int port = 8000;
+  std::string host;                    // "": this Mac only (127.0.0.1); a network address opens it to the network
+  int port = 8888;
   int context = 0;                     // 0 none asked (default_context), kContextMax, or tokens
   std::string api_key;
   std::string profile;                 // "", fast or precise (KAPITSA_PROFILE)

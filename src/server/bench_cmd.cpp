@@ -1435,10 +1435,10 @@ std::string find_harness() {
     const std::string exe = self_path();
     const std::string bin = exe.substr(0, exe.rfind('/'));
     // beside the binary (an unpacked release), where a checkout's build/ or an install keeps it
+    // (never the current folder: a folder someone downloaded could hold a kbench.py of its own)
     for (const char* rel : {"/bench/harness", "/../bench/harness", "/../../bench/harness",
                             "/../share/kapitsa/bench/harness"})
       dirs.push_back(bin + rel);
-    if (char cwd[PATH_MAX]; getcwd(cwd, sizeof cwd)) dirs.push_back(std::string(cwd) + "/bench/harness");
   }
   for (const std::string& d : dirs) {
     struct stat st;

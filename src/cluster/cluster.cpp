@@ -85,6 +85,26 @@ std::string encode_txt(const MacInfo& m) {
   return out;
 }
 
+// Text another Mac sent with its control characters (C0, DEL and C1: escape sequences) shown as "?": it lands in
+// `kapitsa cluster`'s table, the picker and the request lines, where it must not move the cursor or hide a row
+static std::string no_controls(std::string s) {
+  std::string out;
+  out.reserve(s.size());
+  for (size_t i = 0; i < s.size(); ++i) {
+    const unsigned char c = static_cast<unsigned char>(s[i]);
+    if (c < 0x20 || c == 0x7f) {
+      out += '?';
+    } else if (c == 0xc2 && i + 1 < s.size() && static_cast<unsigned char>(s[i + 1]) >= 0x80 &&
+               static_cast<unsigned char>(s[i + 1]) <= 0x9f) {
+      out += '?';
+      ++i;
+    } else {
+      out += s[i];
+    }
+  }
+  return out;
+}
+
 MacInfo decode_txt(const void* txt, size_t len) {
   MacInfo m;
   m.proto = 0;  // a record without one is not a Kapitsa server's
@@ -98,8 +118,8 @@ MacInfo decode_txt(const void* txt, size_t len) {
     if (eq == std::string::npos) continue;
     const std::string k = kv.substr(0, eq), v = kv.substr(eq + 1);
     if (k == "proto") m.proto = int(to_num(v, 0));
-    else if (k == "id") m.id = v;
-    else if (k == "model") m.model = v;
+    else if (k == "id") m.id = no_controls(v);
+    else if (k == "model") m.model = no_controls(v);
     else if (k == "whole") m.whole = v == "1";
     else if (k == "ram") m.ram_gb = to_num(v, 0);
     else if (k == "tps") m.tok_s = to_num(v, 0);
@@ -128,7 +148,7 @@ MacInfo from_json(const ojson& j) {
   m.proto = 0;
   if (!j.is_object()) return m;
   auto str = [&](const char* k, std::string& out) {
-    if (j.contains(k) && j[k].is_string()) out = j[k].get<std::string>();
+    if (j.contains(k) && j[k].is_string()) out = no_controls(j[k].get<std::string>());
   };
   // numbers from -1 (a round trip not answered) to kMaxNum, integers within +-2^30; others stay at their defaults
   auto num = [&](const char* k, double& out) {

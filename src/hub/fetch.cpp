@@ -159,6 +159,21 @@ std::string fmt_duration(double s) {
   return b;
 }
 
+// A file the repo's listing names, as a path under the model's folder: relative, every component a real name (no "",
+// "." or ".."), no NUL or backslash. The listing is the Hub's answer (or HF_ENDPOINT's), so "../x" or "/x" from it
+// would otherwise write outside the folder.
+static bool listed_path_ok(const std::string& rel) {
+  if (rel.empty() || rel[0] == '/' || rel.find('\0') != std::string::npos || rel.find('\\') != std::string::npos)
+    return false;
+  for (size_t start = 0;;) {
+    const size_t end = rel.find('/', start);
+    const std::string part = rel.substr(start, end == std::string::npos ? std::string::npos : end - start);
+    if (part.empty() || part == "." || part == "..") return false;
+    if (end == std::string::npos) return true;
+    start = end + 1;
+  }
+}
+
 std::string endpoint() {
   std::string e = env_str("HF_ENDPOINT");
   if (e.empty()) e = "https://huggingface.co";
@@ -184,9 +199,20 @@ std::string hf_token() {
   return trim(read_text(path));
 }
 
+// Where the token may go: an https endpoint, or a plain-http mirror on this Mac (tests' stand-ins). A plain-http
+// HF_ENDPOINT elsewhere gets no token, which anyone on the network between could read.
+static bool token_endpoint() {
+  const std::string e = endpoint();
+  if (e.rfind("https://", 0) == 0) return true;
+  if (e.rfind("http://", 0) != 0) return false;
+  const std::string h = endpoint_host();
+  const std::string name = !h.empty() && h[0] == '[' ? h.substr(0, h.find(']') + 1) : h.substr(0, h.find_first_of(":/"));
+  return name == "127.0.0.1" || name == "localhost" || name == "[::1]";
+}
+
 Headers hub_headers() {
   Headers h{{"User-Agent", "kapitsa/" KAPITSA_VERSION}};
-  if (const std::string t = hf_token(); !t.empty()) h.push_back({"Authorization", "Bearer " + t});
+  if (const std::string t = hf_token(); !t.empty() && token_endpoint()) h.push_back({"Authorization", "Bearer " + t});
   return h;
 }
 
@@ -2021,7 +2047,7 @@ void ensure_impl(const ModelRef& ref, const PullOptions& opt, PinnedRepair& repa
     t->blob = f.sha256.empty() ? f.blob : "";
     t->id = !f.sha256.empty() ? f.sha256 : f.blob;
     if (refresh && t->id.empty()) t->id = L.commit + ":" + rel;
-    if (replace && (rel.empty() || rel == "." || rel == ".." || rel.find('\0') != std::string::npos))
+    if (!listed_path_ok(rel) || L.commit.find('/') != std::string::npos || L.commit.find("..") != std::string::npos)
       throw Error(ref.repo + " lists an invalid filename.");
     t->final_path = dir + "/" + rel;
     const bool checked_config = !checked.config_bytes.empty() && rel == "config.json";
