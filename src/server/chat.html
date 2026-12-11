@@ -12,6 +12,7 @@
 <style>
 /* Hallmark · checked: 2026-12-11 · genre: atmospheric (inferred: an AI tool) · shape: app screen · posture: restrained · modes: light+dark
  * floor: 0 FAIL · fixed: 4 (24b, 40, 76, kept: hidden) · structural: 0 printed
+ * finish-review: subagent · 7 findings · 7 resolved · gap: the empty heading's copy and a model name in the tab title are the owner's call
  * built: the project · redesign: polish · v2.0.0 */
 /* Hallmark · dismissed 29 · the bar is the genre's one glass licence: a nav pill blurred over luxtud.io's lavender bloom, as the blog's own header */
 /* LUXTUDIO: luxtud.io's design system on Kapitsa's chat page. Every colour, font and the icon are tokens below; the
@@ -40,6 +41,7 @@
   --bloom-bottom:radial-gradient(circle at 0% 100%, oklch(73.1% 0.12 291 / 0.16), oklch(73.1% 0.12 291 / 0) 40%);
   --shadow-raised:0 1px 2px var(--color-shadow);
   --shadow-avatar:0 12px 28px var(--color-shadow);
+  --fade-top:linear-gradient(to bottom, oklch(20.3% 0.038 295 / 0), oklch(20.3% 0.038 295) 20px);
   --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23181326' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --font-body:Arial, Helvetica, "Apple SD Gothic Neo", "Nanum Gothic", sans-serif;
   --font-mono:"Nanum Gothic Coding", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -112,6 +114,8 @@ header h1::before{content:"";flex:0 0 auto;width:36px;height:36px;border-radius:
 .btn,#send,#stop,#attach,pre .copy,.thumb button{position:relative;border-radius:var(--radius-pill);font-weight:700;
   transition:background-color var(--dur-micro) var(--ease-out),border-color var(--dur-micro) var(--ease-out)}
 .btn::after,#send::after,#stop::after,#attach::after{content:"";position:absolute;inset:-2px}
+pre .copy::after{content:"";position:absolute;inset:-6px}
+.thumb button::after{content:"";position:absolute;inset:-10px}
 .btn,#stop{height:40px;padding:0 16px;border:1px solid var(--color-edge);background:var(--color-paper-2);color:var(--color-ink);font-size:14px}
 .btn:hover,#stop:hover,#attach:hover,pre .copy:hover,.thumb button:hover{background:var(--color-paper-3)}
 .btn:active,#stop:active,#attach:active,pre .copy:active,.thumb button:active{background:var(--color-bubble)}
@@ -121,10 +125,11 @@ header h1::before{content:"";flex:0 0 auto;width:36px;height:36px;border-radius:
 #send:disabled,.btn:disabled,#stop:disabled,#attach:disabled{opacity:.55;cursor:not-allowed}
 
 /* the conversation */
-main{flex:1;overflow-y:auto;overflow-x:clip}
+main{flex:1;overflow-y:auto;overflow-x:clip;-webkit-mask-image:var(--fade-top);mask-image:var(--fade-top)}
 #log{max-width:720px;margin:0 auto;padding:28px 20px 12px}
 .empty{display:flex;flex-direction:column;align-items:center;max-width:46ch;margin:12dvh auto 0;text-align:center;color:var(--color-muted)}
-.empty::before{content:"";width:112px;height:112px;margin-bottom:24px;border-radius:50%;background:var(--avatar) center/cover no-repeat;
+.empty::before{content:"";width:120px;height:120px;margin-bottom:24px;padding:4px;border-radius:50%;
+  background:var(--avatar) center/cover no-repeat content-box;
   border:6px solid var(--color-navy);border-right-color:var(--color-accent);border-bottom-color:var(--color-accent);box-shadow:var(--shadow-avatar)}
 .empty h2{margin:0 0 8px;color:var(--color-ink);font-size:32px;font-weight:800;letter-spacing:-0.03em;line-height:1.1;
   overflow-wrap:break-word;min-width:0;text-wrap:balance}
@@ -138,6 +143,7 @@ main{flex:1;overflow-y:auto;overflow-x:clip}
 .bot .text>:first-child{margin-top:0}
 .bot .text>:last-child{margin-bottom:0}
 .bot p,.bot ul,.bot ol{margin:0 0 12px}
+.bot p,.bot li,.bot blockquote,details.think div{max-width:65ch}
 .bot li+li{margin-top:4px}
 .bot h2,.bot h3,.bot h4,.bot h5,.bot h6{margin:24px 0 8px;line-height:1.25;overflow-wrap:break-word;min-width:0;text-wrap:balance}
 .bot h2{font-size:22px;font-weight:800;letter-spacing:-0.02em}
@@ -154,11 +160,11 @@ pre{position:relative;margin:12px 0;padding:16px;background:var(--color-paper-3)
 code{font-family:var(--font-mono);font-size:.9em}
 :not(pre)>code{padding:0 4px;background:var(--color-paper-3);border-radius:6px}
 pre .copy{position:absolute;top:8px;right:8px;height:32px;padding:0 12px;border:1px solid var(--color-edge);background:var(--color-paper-2);
-  color:var(--color-ink);font-size:12px}
+  color:var(--color-ink);font-family:var(--font-body);font-size:12px}
 table{display:block;margin:12px 0;overflow-x:auto;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--color-rule)}
 th{font-weight:700;white-space:nowrap}
-blockquote{margin:12px 0;padding-left:16px;border-left:2px solid var(--color-rule);color:var(--color-muted)}
+blockquote{margin:12px 0;padding-left:16px;border-left:2px solid var(--color-accent);color:var(--color-muted)}
 a{color:var(--color-link);text-decoration-thickness:1px;text-underline-offset:.16em}
 a:hover{text-decoration-thickness:2px}
 
@@ -188,7 +194,10 @@ dialog::backdrop{background:var(--color-scrim)}
 dialog form{display:grid;gap:12px}
 dialog p{margin:0;color:var(--color-muted);font-size:14px}
 dialog input{width:100%;height:40px;padding:0 12px;border:1px solid var(--color-edge);border-radius:12px;background:var(--color-paper);color:var(--color-ink)}
-dialog .btn{justify-self:end}
+dialog input:focus-visible{outline-offset:-1px}
+dialog .btn{justify-self:end;border:0;background:var(--color-accent);color:var(--color-accent-ink)}
+dialog .btn:hover{background:var(--color-accent-hover)}
+dialog .btn:active{background:var(--color-accent)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 @media (max-width:640px){
@@ -353,7 +362,7 @@ function statsText(s) {
   if (s.cached) p.push(s.cached + " prompt tokens cached");
   if (s.stopped) p.push("stopped");
   else if (s.finish === "length") p.push("cut off: the context is full, or the reply hit the server's token limit");
-  return p.join(", ");
+  return p.join("; ");
 }
 function renderBot(el, m, live) {
   let think = el.querySelector("details.think");
