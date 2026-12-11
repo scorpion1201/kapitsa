@@ -12,7 +12,7 @@
 <style>
 /* Hallmark · checked: 2026-12-11 · genre: atmospheric (inferred: an AI tool) · shape: app screen · posture: restrained · modes: light+dark
  * floor: 0 FAIL · fixed: 4 (24b, 40, 76, kept: hidden) · structural: 0 printed
- * finish-review: subagent · 7 findings · 7 resolved · gap: the empty heading's copy and a model name in the tab title are the owner's call
+ * finish-review: subagent · 7 findings · 6 resolved, 1 moot (the owner took the avatar out of the empty conversation) · gap: the empty heading's copy and a model name in the tab title are the owner's call
  * built: the project · redesign: polish · v2.0.0 */
 /* Hallmark · dismissed 29 · the bar is the genre's one glass licence: a nav pill blurred over luxtud.io's lavender bloom, as the blog's own header */
 /* LUXTUDIO: luxtud.io's design system on Kapitsa's chat page. Every colour, font and the icon are tokens below; the
@@ -33,14 +33,12 @@
   --color-accent-ink:oklch(20.3% 0.038 295);
   --color-link:oklch(50% 0.16 291);
   --color-focus:oklch(55% 0.17 291);
-  --color-navy:oklch(43.1% 0.076 264);
   --color-error:oklch(52% 0.18 25);
   --color-scrim:oklch(20.3% 0.038 295 / 0.45);
   --color-shadow:oklch(20.3% 0.038 295 / 0.1);
   --bloom-top:radial-gradient(circle at 100% 0%, oklch(73.1% 0.12 291 / 0.28), oklch(73.1% 0.12 291 / 0) 38%);
   --bloom-bottom:radial-gradient(circle at 0% 100%, oklch(73.1% 0.12 291 / 0.16), oklch(73.1% 0.12 291 / 0) 40%);
   --shadow-raised:0 1px 2px var(--color-shadow);
-  --shadow-avatar:0 12px 28px var(--color-shadow);
   --fade-top:linear-gradient(to bottom, oklch(20.3% 0.038 295 / 0), oklch(20.3% 0.038 295) 20px);
   --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23181326' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --font-body:Arial, Helvetica, "Apple SD Gothic Neo", "Nanum Gothic", sans-serif;
@@ -68,13 +66,11 @@
   --color-accent-hover:oklch(82% 0.09 291);
   --color-link:oklch(80% 0.1 291);
   --color-focus:oklch(78% 0.12 291);
-  --color-navy:oklch(52% 0.08 264);
   --color-error:oklch(74% 0.14 25);
   --color-scrim:oklch(10% 0.01 291 / 0.6);
   --bloom-top:radial-gradient(circle at 100% 0%, oklch(73.1% 0.12 291 / 0.16), oklch(73.1% 0.12 291 / 0) 38%);
   --bloom-bottom:radial-gradient(circle at 0% 100%, oklch(73.1% 0.12 291 / 0.1), oklch(73.1% 0.12 291 / 0) 40%);
   --shadow-raised:none;
-  --shadow-avatar:none;
   --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23ebeaf3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }}
 *{box-sizing:border-box}
@@ -127,10 +123,7 @@ pre .copy::after{content:"";position:absolute;inset:-6px}
 /* the conversation */
 main{flex:1;overflow-y:auto;overflow-x:clip;-webkit-mask-image:var(--fade-top);mask-image:var(--fade-top)}
 #log{max-width:720px;margin:0 auto;padding:28px 20px 12px}
-.empty{display:flex;flex-direction:column;align-items:center;max-width:46ch;margin:12dvh auto 0;text-align:center;color:var(--color-muted)}
-.empty::before{content:"";width:120px;height:120px;margin-bottom:24px;padding:4px;border-radius:50%;
-  background:var(--avatar) center/cover no-repeat content-box;
-  border:6px solid var(--color-navy);border-right-color:var(--color-accent);border-bottom-color:var(--color-accent);box-shadow:var(--shadow-avatar)}
+.empty{display:flex;flex-direction:column;align-items:center;max-width:46ch;margin:26dvh auto 0;text-align:center;color:var(--color-muted)}
 .empty h2{margin:0 0 8px;color:var(--color-ink);font-size:32px;font-weight:800;letter-spacing:-0.03em;line-height:1.1;
   overflow-wrap:break-word;min-width:0;text-wrap:balance}
 .empty p{margin:0;text-wrap:pretty}

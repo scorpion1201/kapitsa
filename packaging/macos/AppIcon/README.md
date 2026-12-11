@@ -29,7 +29,7 @@ images from `data:` only:
 
 - the tab icon, 64 px, with the rounded-rectangle silhouette (a browser tab draws no mask);
 - the `apple-touch-icon`, 180 px and square, which Safari's Add to Dock masks itself (the Dock app is named Kapitsa);
-- `--avatar`, 224 px, drawn round in the bar and in the empty conversation.
+- `--avatar`, 224 px, drawn round in the bar beside LUXTUDIO.
 
 The engine view (`src/server/engine.html`) embeds the tab icon too. After changing the icon, rebuild those copies from
 `AppIcon-1024.png` and rebuild `kapitsa`: the pages are compiled into the binary.
