@@ -1251,6 +1251,14 @@ public:
           }
           int64_t start = slice->start ? wrap(slice->start->evaluate(context).get<int64_t>()) : (step < 0 ? len - 1 : 0);
           int64_t end = slice->end ? wrap(slice->end->evaluate(context).get<int64_t>()) : (step < 0 ? -1 : len);
+          // Kapitsa local patch (THIRD_PARTY_NOTICES): bounds clamped to the sequence, as Python clamps them
+          if (step > 0) {
+            start = std::clamp<int64_t>(start, 0, int64_t(len));
+            end = std::clamp<int64_t>(end, 0, int64_t(len));
+          } else {
+            start = std::clamp<int64_t>(start, -1, int64_t(len) - 1);
+            end = std::clamp<int64_t>(end, -1, int64_t(len) - 1);
+          }
           if (target_value.is_string()) {
             std::string s = target_value.get<std::string>();
 
@@ -3018,6 +3026,10 @@ inline std::shared_ptr<Context> Context::builtins() {
   globals.set("selectattr", select_or_reject_attr(/* is_select= */ true));
   globals.set("rejectattr", select_or_reject_attr(/* is_select= */ false));
   globals.set("range", Value::callable([=](const std::shared_ptr<Context> &, ArgumentsValue & args) {
+    // Kapitsa local patch (THIRD_PARTY_NOTICES): at most three positional arguments, as Python's range takes
+    if (args.args.size() > 3) {
+      throw std::runtime_error("range expected at most 3 arguments, got " + std::to_string(args.args.size()));
+    }
     std::vector<int64_t> startEndStep(3);
     std::vector<bool> param_set(3);
     if (args.args.size() == 1) {

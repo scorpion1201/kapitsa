@@ -98,7 +98,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-minja (third_party/minja), MIT License; patched in Kapitsa (the Jinja "undefined" test)
+minja (third_party/minja), MIT License; patched in Kapitsa (the Jinja "undefined" test; range() takes at most
+three positional arguments and slice bounds are clamped to the sequence, as Python's do)
 https://github.com/google/minja
 
 Copyright 2024 Google LLC
