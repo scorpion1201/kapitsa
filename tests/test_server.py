@@ -1141,7 +1141,7 @@ if CLI:
 st, hd, page = get("/")
 html = page.decode("utf-8", "replace")
 check("GET / serves the chat page", st == 200 and hd.get("Content-Type", "").startswith("text/html") and
-      "<title>Kapitsa</title>" in html and "/v1/chat/completions" in html, f"{st} {hd.get('Content-Type')}")
+      "<title>LUXTUDIO</title>" in html and "/v1/chat/completions" in html, f"{st} {hd.get('Content-Type')}")
 check("chat page is self-contained (no external requests)",
       not re.search(r"""(src|href)\s*=\s*["']?(https?:)?//|@import|url\(\s*["']?(https?:)?//""", html, re.I) and
       "default-src 'none'" in hd.get("Content-Security-Policy", "") and len(page) < 64 * 1024,

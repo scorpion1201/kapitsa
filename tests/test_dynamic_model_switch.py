@@ -66,7 +66,7 @@ def main():
         # 1. Test GET / (Chat UI HTML)
         status, html = req("/")
         check("GET / returns 200", status == 200)
-        check("HTML has title Kapitsa", "<title>Kapitsa</title>" in html)
+        check("HTML has title LUXTUDIO", "<title>LUXTUDIO</title>" in html)
         check("HTML has model-select dropdown", 'id="model-select"' in html)
         check("HTML has model-status indicator", 'id="model-status"' in html)
         check("HTML has switchModel implementation", "switchModel" in html)
